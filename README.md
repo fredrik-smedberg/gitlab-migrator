@@ -57,6 +57,10 @@ Written in Go, this is a cross-platform CLI utility that accepts the following r
         how many merge requests per project to read from GitLab in parallel; git operations and GitHub writes stay serial (default 4)
   -merge-requests-max-age string
         optional maximum age in days of merge requests to migrate
+  -attachments-file string
+        with -migrate-attachments: JSON file that records every uploaded attachment so later runs reuse it; keep it between runs, an upload cannot be undone (default "gitlab-migrator-attachments.json")
+  -migrate-attachments
+        when true, upload the images and videos attached in GitLab merge requests and comments to GitHub as user attachments and link to those; other files, and all files without this flag, get an absolute link to GitLab
   -migrate-closed-merge-requests
         when true, migrate merge requests that were closed without merging; when false, only merged (and open) merge requests are migrated (default true)
   -migrate-pull-requests
@@ -137,6 +141,14 @@ _Example migrated pull request (open)_
 _Example migrated pull request (closed)_
 
 ![example migrated closed pull request](pr-example-closed.jpeg)
+
+## Attachments
+
+GitLab links a file attached to a merge request or comment as `/uploads/<secret>/<file>`, relative to the project, and an image may carry a size block such as `{width=571 height=600}`. Copied as they are, those links point nowhere on GitHub.
+
+The tool always rewrites them to absolute links to the GitLab project. With `-migrate-attachments` it also downloads each image (png, jpg, gif, webp, svg, up to 10 MB) and video (mp4, mov, webm, up to 100 MB) from GitLab and uploads it to GitHub as a user attachment, the same endpoint that `gh ... --attach` uses, which needs write access to the repository and is only available on github.com. The link becomes the `https://github.com/user-attachments/assets/...` URL; an image with a size block becomes an `<img>` tag with that width and height, and a video stands on its own line so that GitHub plays it. Other files, and files that fail to download or upload, keep the absolute GitLab link and a warning is logged.
+
+An upload cannot be undone and gives a new URL each time. Every upload is therefore recorded in `-attachments-file` (default `gitlab-migrator-attachments.json`) and reused on later runs; keep that file, or each run uploads every file again and edits every pull request and comment that has one.
 
 ## Renaming the default/trunk branch
 

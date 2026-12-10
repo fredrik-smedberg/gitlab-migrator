@@ -36,9 +36,9 @@ const (
 )
 
 var loop, report bool
-var deleteExistingRepos, enablePullRequests, gitlabInsecure, migrateClosedMergeRequests, noProgress, noPrompt, overwriteDivergedRefs, renameMasterToMain, skipInvalidMergeRequests, trimGithubBranches bool
+var deleteExistingRepos, enablePullRequests, migrateAttachments, gitlabInsecure, migrateClosedMergeRequests, noProgress, noPrompt, overwriteDivergedRefs, renameMasterToMain, skipInvalidMergeRequests, trimGithubBranches bool
 var githubDomain, githubRepo, githubToken, githubUser, gitlabDomain, gitlabProject, gitlabScheme, gitlabToken, projectsCsvPath, renameTrunkBranch string
-var gitlabCAFile string
+var gitlabCAFile, attachmentsFile string
 var gitlabCABundle []byte
 var mergeRequestsAge int
 
@@ -117,6 +117,8 @@ func main() {
 	flag.BoolVar(&enablePullRequests, "migrate-pull-requests", false, "whether pull requests should be migrated")
 	flag.BoolVar(&gitlabInsecure, "gitlab-insecure", false, "when true, skip TLS certificate verification when connecting to GitLab (API and git); prefer -gitlab-ca-file")
 	flag.StringVar(&gitlabCAFile, "gitlab-ca-file", "", "path to a PEM file with additional CA certificates to trust for the GitLab server")
+	flag.BoolVar(&migrateAttachments, "migrate-attachments", false, "when true, upload the images and videos attached in GitLab merge requests and comments to GitHub as user attachments and link to those; other files, and all files without this flag, get an absolute link to GitLab")
+	flag.StringVar(&attachmentsFile, "attachments-file", "gitlab-migrator-attachments.json", "with -migrate-attachments: JSON file that records every uploaded attachment so later runs reuse it; keep it between runs, an upload cannot be undone")
 	flag.BoolVar(&migrateClosedMergeRequests, "migrate-closed-merge-requests", true, "when true, migrate merge requests that were closed without merging; when false, only merged (and open) merge requests are migrated")
 	flag.BoolVar(&noProgress, "no-progress", false, "disable the live progress bars (they are also disabled when stderr is not a terminal)")
 	flag.BoolVar(&noPrompt, "no-prompt", false, "skip interactive confirmation prompts (warnings are still printed); useful for non-interactive/automated runs")
@@ -419,6 +421,18 @@ func main() {
 	if gl, err = gitlab.NewClient(gitlabToken, gitlabOpts...); err != nil {
 		sendErr(err)
 		os.Exit(1)
+	}
+
+	if migrateAttachments && !report {
+		if !strings.EqualFold(githubDomain, defaultGithubDomain) {
+			logger.Error("-migrate-attachments needs github.com: the attachment upload endpoint is not available on GitHub Enterprise Server")
+			os.Exit(1)
+		}
+		if attachments, err = loadAttachmentStore(attachmentsFile); err != nil {
+			logger.Error(fmt.Sprintf("-attachments-file: %v", err))
+			os.Exit(1)
+		}
+		logger.Info("migrating attachments", "file", attachmentsFile, "known_uploads", len(attachments.urls))
 	}
 
 	projects := make([]Project, 0)

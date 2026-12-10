@@ -1,3 +1,5 @@
 dist/
 gitlab-migrator
 *.csv
+gitlab-migrator-attachments.json
+gitlab-migrator-attachments.json.tmp

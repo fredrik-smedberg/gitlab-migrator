@@ -107,6 +107,9 @@ type project struct {
 	// skippedBranches holds the branches that were left as they are on GitHub because they have
 	// commits there that GitLab lacks. Written before the merge request phases, read by the workers.
 	skippedBranches map[string]bool
+
+	// githubRepoID is read on the first attachment upload; the workers of a project write serially.
+	githubRepoID int64
 }
 
 func (p *project) createRepo(ctx context.Context, homepage string, repoDeleted bool) error {
@@ -826,7 +829,7 @@ func (p *project) writeMergeRequest(ctx context.Context, w *mrWork, index *githu
 		originalState = fmt.Sprintf("> This merge request was originally **%s** on GitLab", mergeRequest.State)
 	}
 
-	description := mergeRequest.Description
+	description := p.rewriteAttachments(ctx, mergeRequest.Description)
 	if strings.TrimSpace(description) == "" {
 		description = "_No description_"
 	}
@@ -980,7 +983,7 @@ func (p *project) writeMergeRequest(ctx context.Context, w *mrWork, index *githu
 
 ## Original Comment
 
-%[4]s`, githubCommentAuthorName, comment.ID, comment.CreatedAt.UTC().Format(dateTimeFormat), comment.Body)
+%[4]s`, githubCommentAuthorName, comment.ID, comment.CreatedAt.UTC().Format(dateTimeFormat), p.rewriteAttachments(ctx, comment.Body))
 
 		foundExistingComment := false
 		for _, prComment := range prComments {

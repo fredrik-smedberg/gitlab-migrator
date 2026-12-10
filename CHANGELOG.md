@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Links to GitLab uploads (`/uploads/<secret>/<file>`) in merge request descriptions and comments become absolute links to the GitLab project instead of pointing nowhere on GitHub
+- Add `-migrate-attachments` and `-attachments-file`: images and videos are uploaded to GitHub as user attachments and linked from there, GitLab image size blocks become `<img>` width and height, and every upload is recorded so that a rerun reuses it
 - A rerun no longer overwrites what has changed on GitHub: a branch is pushed only when it is new on GitHub or its tip there is the GitLab tip or an ancestor of it, a tag only when it is new or points at the same object. Other branches and tags are left as they are and logged as warnings, with one summary at the end of the project and a warning on open merge requests that use a skipped branch. Skipped refs do not change the exit status
 - Add `-overwrite-diverged-refs` to restore the previous behaviour of force-pushing every branch and tag
 - `-trim-branches-on-github` no longer deletes a branch on GitHub whose tip is a commit that GitLab does not have, unless `-overwrite-diverged-refs` is set, and no longer force-pushes all branches when there is nothing to delete
